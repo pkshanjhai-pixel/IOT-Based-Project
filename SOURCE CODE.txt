@@ -1,0 +1,110 @@
+SOURCE CODE
+#define BLYNK_TEMPLATE_ID "TMPL3TrHEunj9"
+#define BLYNK_TEMPLATE_NAME "Forest fire alert  system"
+#define BLYNK_AUTH_TOKEN "UtqM5QTOYk0GUX2T8Mf04Y1UPF4Ve5Wh"
+
+#define BLYNK_PRINT Serial
+
+#include <ESP8266WiFi.h>
+#include <BlynkSimpleEsp8266.h>
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+BlynkTimer timer;
+
+#define GAS_PIN A0
+#define FIRE_PIN D5
+#define LED_RED  D7
+#define LED_GREEN D4
+#define BUZZER D6
+
+char auth[] = BLYNK_AUTH_TOKEN;
+char ssid[] = "batman";
+char pass[] = "00000000";
+
+void beep(int count)
+{
+  for (int i = 0; i < count; i++)
+  {
+    digitalWrite(BUZZER, HIGH);
+    delay(150);
+    digitalWrite(BUZZER, LOW);
+    delay(150);
+  }
+}
+
+void sendSensor()
+{
+  int gas = analogRead(GAS_PIN);
+  int fire = digitalRead(FIRE_PIN);
+  Blynk.virtualWrite(V0, gas);
+  Blynk.virtualWrite(V6, fire);
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("GAS LEVEL:");
+  lcd.print(gas);
+
+  // ---- FIRE HAS HIGHER PRIORITY ----
+  if (fire == 0)
+  {
+    lcd.setCursor(0, 1);
+    lcd.print("FIRE DETECTED!");
+
+    digitalWrite(LED_RED, HIGH);
+    digitalWrite(LED_GREEN, LOW);
+
+    Blynk.virtualWrite(V1, 1);
+    Blynk.virtualWrite(V2, 0);
+    Blynk.virtualWrite(V4, "ALERT!");
+    Blynk.virtualWrite(V5, "FIRE DETECTED");
+    beep(3);
+  }
+  else if (gas > 500)
+  {
+    lcd.setCursor(0, 1);
+    lcd.print("GAS DETECTED!");
+
+    digitalWrite(LED_RED, HIGH);
+    digitalWrite(LED_GREEN, LOW);
+
+    Blynk.virtualWrite(V1, 1);
+    Blynk.virtualWrite(V2, 0);
+    Blynk.virtualWrite(V4, "ALERT!");
+    Blynk.virtualWrite(V5, "GAS DETECTED");
+
+    beep(2);
+  }
+  else
+  {
+    lcd.setCursor(0, 1);
+    lcd.print("STATUS: NORMAL");
+    digitalWrite(LED_RED, LOW);
+    digitalWrite(LED_GREEN, HIGH);
+    Blynk.virtualWrite(V1, 0);
+    Blynk.virtualWrite(V2, 1);
+  }
+}
+void setup()
+{
+  Serial.begin(9600);
+
+  pinMode(FIRE_PIN, INPUT);
+  pinMode(LED_RED, OUTPUT);
+  pinMode(LED_GREEN, OUTPUT);
+  pinMode(BUZZER, OUTPUT);
+
+  lcd.init();
+  lcd.backlight();
+  lcd.print("Connecting...");
+  Blynk.begin(auth, ssid, pass);
+  lcd.clear();
+  lcd.print("WiFi Connected");
+  timer.setInterval(2000L, sendSensor);
+  beep(1);
+}
+void loop()
+{
+  Blynk.run();
+  timer.run();
+}
